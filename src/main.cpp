@@ -476,9 +476,7 @@ void setup() {
 #if HAS_MOTION
   patternManager.registerPattern<PixelDust>();
   patternManager.registerPattern<PixelSand>();
-#if !HAS_GAMES // GlowTrail takes its place
   patternManager.registerPattern<LargeBouncyBall>();
-#endif
   patternManager.registerPattern<PulseHexaSmooth>();
 #endif
   patternManager.registerPattern<PridefulSpinnyThing>();
