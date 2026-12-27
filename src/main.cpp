@@ -86,6 +86,10 @@ ShimAudioProcessing audioInput; // synthetic samples so the audio patterns still
 FFTProcessing fftProcessing(audioInput, 10, 128);
 
 #include "patterns.h"
+#if LED_COUNT == 271 && HAS_MOTION
+#define HAS_GAMES 1
+#include "games.h"
+#endif
 
 IndexedPatternRunner *indexedRunner; // main pattern runner
 std::shared_ptr<PatternRunner> powerOnOffRunner;
@@ -461,6 +465,12 @@ void setup() {
   FastLED.delay(10);
 #endif
 
+#if HAS_GAMES
+  patternManager.registerPattern<GlowTrailPattern>(); // first, so the toy starts on it
+  patternManager.registerPattern<SimonTiltsPattern>();
+  patternManager.registerPattern<FireflyCatcherPattern>();
+  patternManager.registerPattern<HexaDodgePattern>();
+#endif
   patternManager.registerPattern<MotionHexa>();
   patternManager.registerPattern<TriBounce>();
 #if HAS_MOTION

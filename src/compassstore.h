@@ -29,6 +29,10 @@ struct CompassBiasRecord {
   uint32_t checksum;         // sum of all preceding 32-bit words
 };
 
+// Bytes of the EEPROM sector in use. Every writer must begin() with this size: commit() erases the whole sector and only programs
+// back what begin() loaded, so a smaller size would wipe the other records. This record is at 0, gamestore.h has the rest.
+static constexpr size_t kPersistStoreSize = 256;
+
 static constexpr uint32_t kCompassStoreMagic = 0x43504232;   // 'CPB2'
 static constexpr uint32_t kCompassStoreVersion = 4;          // v1: ICM DMP register units; v2: no fit radius; v3: offset not at the thermal reference temperature. Not migrated
 
@@ -60,7 +64,7 @@ static inline bool compassStoreWrite(CompassBiasRecord rec) {
   rec.version = kCompassStoreVersion;
   rec.hardwareVersion = HARDWARE_VERSION;
   rec.checksum = compassStoreChecksum(rec);
-  EEPROM.begin(sizeof(CompassBiasRecord));
+  EEPROM.begin(kPersistStoreSize);
   EEPROM.put(0, rec);
   return EEPROM.commit();
 }
@@ -69,7 +73,7 @@ static inline bool compassStoreWrite(CompassBiasRecord rec) {
 static inline bool compassStoreClear() {
   CompassBiasRecord rec;
   memset(&rec, 0, sizeof(rec));
-  EEPROM.begin(sizeof(CompassBiasRecord));
+  EEPROM.begin(kPersistStoreSize);
   EEPROM.put(0, rec);
   return EEPROM.commit();
 }
