@@ -180,7 +180,7 @@ protected:
   uint8_t bestPulse() const { return toByte(.75f + .25f * sinf(t * 6)); }
 };
 
-/* ---------- Glow Trail: a ball of light that rolls downhill and leaves a fading trail; no score ---------- */
+/* ---------- Glow Trail: a ball of light that rolls downhill between springy sides and leaves a fading trail; no score ---------- */
 
 class GlowTrail : public Game {
 public:
@@ -193,23 +193,26 @@ public:
 
   void update(float dt, Vec tilt) override {
     t += dt;
-    const float push = hexagames::length(tilt.x, tilt.y) < .06f ? 0 : 20 * dt; // ignore a table that isn't quite level
+    for (float &s : flash) s = s > dt / kFlashSeconds ? s - dt / kFlashSeconds : 0;
+    const float pull = hexagames::length(tilt.x, tilt.y) < .06f ? 0 : 20; // ignore a table that isn't quite level
     const float drag = 1 - 1.1f * dt;
-    vel.x = (vel.x + tilt.x * push) * drag;
-    vel.y = (vel.y + tilt.y * push) * drag;
+    vel.x = (vel.x + tilt.x * pull * dt) * drag;
+    vel.y = (vel.y + tilt.y * pull * dt) * drag;
     pos.x += vel.x * dt;
     pos.y += vel.y * dt;
-    for (const Vec &n : kNormals) {
+    for (int side = 0; side < 6; ++side) {
+      const Vec &n = kNormals[side];
       const float over = n.x * pos.x + n.y * pos.y - kWall;
       if (over <= 0) continue;
       pos.x -= n.x * over;
       pos.y -= n.y * over;
       const float v = n.x * vel.x + n.y * vel.y;
-      if (v > 0) {
-        vel.x -= 1.55f * v * n.x;
-        vel.y -= 1.55f * v * n.y;
+      if (v > 0) { // take out the outward part
+        vel.x -= v * n.x;
+        vel.y -= v * n.y;
       }
       if (v > 3) { // a real hit rather than resting against the side
+        spring(side, v, {tilt.x * pull, tilt.y * pull});
         ++bounces;
         ballHue = (ballHue + 70 + rng.below(70)) % 360;
       }
@@ -224,6 +227,10 @@ public:
     const int bx = (int)(pos.x * kUnits), by = (int)(pos.y * kUnits);
     for (int i = 0; i < kPixels; ++i) {
       if (life[i]) f.set(i, hue(hues[i]), life[i] >> 8);
+      if (panel.cells[i].shell == kRadius) {
+        const uint8_t lit = sideLight(panel.cells[i]);
+        if (lit) f.brighten(i, c, lit);
+      }
       const int32_t dx = panel.cells[i].x - bx, dy = panel.cells[i].y - by, sq = dx * dx + dy * dy;
       if (sq >= kBallSq) continue;
       const uint8_t w = toByte(1.5f - sqrtf((float)sq) / kUnits); // white-hot in the middle
@@ -234,12 +241,34 @@ public:
 
 private:
   static constexpr float kFadeSeconds = 3;
+  static constexpr float kBounce = .95f;       // speed a hard hit keeps
+  static constexpr float kFlashSeconds = .4f;  // how long a side lights up after a hit
   static constexpr float kWall = 7;                                                    // how far out the ball's center can go
   static constexpr int32_t kBallSq = (int32_t)(2.1f * 2.1f * kUnits * kUnits);
   static constexpr int32_t kTrailSq = (int32_t)(1.9f * 1.9f * kUnits * kUnits);
   uint16_t life[kPixels]; // trail brightness, 65535 when fresh
   int16_t hues[kPixels];
   int ballHue = 190;
+  float flash[6] = {0};
+
+  // Launch the ball from a side toward the center, hard enough to get there against the current tilt.
+  void spring(int side, float hitSpeed, Vec pull) {
+    const float d = hexagames::length(pos.x, pos.y); // never 0: the ball is at a side
+    const Vec in = {-pos.x / d, -pos.y / d};
+    const float against = -(in.x * pull.x + in.y * pull.y);
+    float speed = 8 + (against > 0 ? 1.15f * sqrtf(2 * kWall * against) : 0);
+    if (hitSpeed * kBounce > speed) speed = hitSpeed * kBounce;
+    vel.x = vel.x * .6f + in.x * speed; // some of the sideways motion carries over
+    vel.y = vel.y * .6f + in.y * speed;
+    flash[side] = 1;
+  }
+  uint8_t sideLight(const Panel::Cell &cell) const {
+    float best = 0;
+    for (int side = 0; side < 6; ++side) {
+      if (flash[side] > best && kNormals[side].x * cell.x + kNormals[side].y * cell.y > (kRadius * kRoot3Over2 - .1f) * kUnits) best = flash[side];
+    }
+    return toByte(best);
+  }
 
   void leaveTrail(int fade) {
     const int bx = (int)(pos.x * kUnits), by = (int)(pos.y * kUnits);
