@@ -465,8 +465,11 @@ void setup() {
   FastLED.delay(10);
 #endif
 
+#if HAS_MOTION
+  patternManager.registerPattern<LargeBouncyBall>(); // first, so the toy starts on it
+#endif
 #if HAS_GAMES
-  patternManager.registerPattern<GlowTrailPattern>(); // first, so the toy starts on it
+  patternManager.registerPattern<GlowTrailPattern>();
   patternManager.registerPattern<SimonTiltsPattern>();
   patternManager.registerPattern<FireflyCatcherPattern>();
   patternManager.registerPattern<HexaDodgePattern>();
@@ -476,7 +479,6 @@ void setup() {
 #if HAS_MOTION
   patternManager.registerPattern<PixelDust>();
   patternManager.registerPattern<PixelSand>();
-  patternManager.registerPattern<LargeBouncyBall>();
   patternManager.registerPattern<PulseHexaSmooth>();
 #endif
   patternManager.registerPattern<PridefulSpinnyThing>();
